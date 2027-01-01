@@ -84,6 +84,8 @@ class CrmStore(context: Context) {
         const val S_LAST_UPDATE_ID = "last_update_id"
         const val S_TG_API_ID = "tg_api_id"
         const val S_TG_ACCOUNT_PHONE = "tg_account_phone"
+        const val S_AUTO_BACKUP = "auto_backup_enabled"
+        const val S_AUTO_DELETE = "auto_delete_after_upload"
     }
 
     // ---------- Contacts ----------

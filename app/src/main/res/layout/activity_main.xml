@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="SECURE BACKUP WORKSPACE  ·  VERSION 2.0.0"
+            android:text="SECURE BACKUP WORKSPACE  ·  VERSION 2.1.0"
             android:textColor="@color/accent"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -374,6 +374,65 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Emoji / premium custom emoji" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="HEALTH · PERMISSIONS · AUTOMATIC BACKUP"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnHealth"
+            style="@style/Widget.CloudNest.PrimaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Health and permissions (fix everything here)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAllFiles"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Grant All Files Access" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMediaPerms"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow Photos / Videos / Audio" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnScanDevice"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Scan device (count waiting files)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBackupAll"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Backup ALL waiting files to Telegram now" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAutoBackup"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Automatic backup ON/OFF (background)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBattery"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Battery: Unrestricted (background fix)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAppSettings"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="App settings (autostart / permissions)" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAiSettings"
             style="@style/Widget.CloudNest.ActionButton"
@@ -386,7 +445,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:paddingBottom="12dp"
-            android:text="CloudNest 2.0.0 · Local AES-GCM vault + Telegram Bot cloud backup (verified before any local delete). Personal Saved Messages need TDLib login — see README."
+            android:text="CloudNest 2.1.0 · Grant permissions once → device files back up to Telegram automatically. Local AES-GCM vault still works offline."
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
     </LinearLayout>

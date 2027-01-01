@@ -12,6 +12,9 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.content.pm.PackageManager as PM
 import android.os.Handler
 import android.os.Looper
 import android.os.Environment
@@ -113,6 +116,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnEmoji).setOnClickListener { emojiPicker() }
         findViewById<Button>(R.id.btnAiSettings).setOnClickListener { aiSettingsDialog() }
         findViewById<Button>(R.id.btnTgAccountLogin).setOnClickListener { telegramAccountLoginDialog() }
+        findViewById<Button>(R.id.btnHealth).setOnClickListener { showHealthAndPermissions() }
+        findViewById<Button>(R.id.btnAllFiles).setOnClickListener { requestAllFilesAccess() }
+        findViewById<Button>(R.id.btnMediaPerms).setOnClickListener { requestMediaPermissions() }
+        findViewById<Button>(R.id.btnScanDevice).setOnClickListener { scanDeviceFiles() }
+        findViewById<Button>(R.id.btnAutoBackup).setOnClickListener { toggleAutoBackup() }
+        findViewById<Button>(R.id.btnBackupAll).setOnClickListener { backupAllPending() }
+        findViewById<Button>(R.id.btnBattery).setOnClickListener { requestUnrestrictedBattery() }
+        findViewById<Button>(R.id.btnAppSettings).setOnClickListener { openAppSettings() }
 
         prefs.selected().forEach { value -> runCatching { selected.add(Uri.parse(value)) } }
         refresh()
@@ -134,7 +145,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSection(section: String) {
         panel.text = when (section) {
-            "Home" -> "CloudNest 2.0.0\n\nSelected files: ${selected.size}\nEncrypted local backups: ${vault.items().size}\nLocal vault size: ${formatBytes(vault.totalBytes())}\nTelegram Bot: ${if (secure.has(SecureStore.KEY_BOT_TOKEN)) "Connected" else "Not connected"}\n\nLocal encrypted backup and restore are available."
+            "Home" -> "CloudNest 2.1.0\n\nSelected files: ${selected.size}\nEncrypted local backups: ${vault.items().size}\nLocal vault size: ${formatBytes(vault.totalBytes())}\nTelegram Bot: ${if (secure.has(SecureStore.KEY_BOT_TOKEN)) "Connected" else "Not connected"}\n\nLocal encrypted backup and restore are available."
             "Files" -> "File workspace\nSelect files, search names, preview supported formats, check duplicates and review large files."
             "Backup" -> "Backup center\nCategory approval: ${prefs.approved().size}/${CloudNestPrefs.categories.size}\nEncrypted local vault: Ready\nTelegram cloud transfer: Not connected in this build."
             "History" -> log.read()
@@ -888,9 +899,150 @@ class MainActivity : AppCompatActivity() {
             }.setNegativeButton("Cancel", null).show()
     }
 
+
+    // ================= Health, Permissions, Auto Backup (2.1.0) =================
+    private fun hasAllFilesAccess(): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
+
+    private fun hasMediaPermissions(): Boolean {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            needed += Manifest.permission.READ_MEDIA_IMAGES
+            needed += Manifest.permission.READ_MEDIA_VIDEO
+            needed += Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            needed += Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return needed.all { checkSelfPermission(it) == PM.PERMISSION_GRANTED }
+    }
+
+    private fun requestAllFilesAccess() {
+        if (hasAllFilesAccess()) { toast("All Files Access already granted"); showHealthAndPermissions(); return }
+        runCatching {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+            startActivity(intent)
+            toast("Turn ON 'Allow access to manage all files', then come back")
+        }.onFailure { toast("Open Settings > Apps > CloudNest > All files access") }
+    }
+
+    private fun requestMediaPermissions() {
+        val needed = if (Build.VERSION.SDK_INT >= 33) arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO
+        ) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        requestPermissions(needed, REQUEST_MEDIA)
+        toast("Allow Photos/Videos/Audio so CloudNest can scan your library automatically")
+    }
+
+    private fun requestUnrestrictedBattery() {
+        runCatching {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            } else toast("Battery already unrestricted")
+        }.onFailure { openAppSettings() }
+    }
+
+    private fun openAppSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
+
+    private fun showHealthAndPermissions() {
+        val manifest = crm.manifest()
+        val uploaded = manifest.size
+        val removed = manifest.count { it.deletedLocal }
+        val autoOn = crm.settingBool(CrmStore.S_AUTO_BACKUP, false)
+        val delOn = crm.settingBool(CrmStore.S_DELETE_AFTER_UPLOAD, false) || crm.settingBool(CrmStore.S_AUTO_DELETE, false)
+        val connected = secure.has(SecureStore.KEY_BOT_TOKEN)
+        val text = buildString {
+            append("Health and permissions\n")
+            append("Everything CloudNest needs to back up automatically.\n\n")
+            append("${if (hasAllFilesAccess()) "✅" else "ℹ️"} All Files Access: ${if (hasAllFilesAccess()) "Granted" else "Not granted — tap 'All Files Access' below"}\n")
+            append("${if (hasMediaPermissions()) "✅" else "ℹ️"} Photos / Videos / Audio permission: ${if (hasMediaPermissions()) "Granted" else "Not granted — tap 'Allow Photos/Videos'"}\n")
+            append("${if (connected) "✅" else "❗"} Telegram connection: ${if (connected) "Bot token saved (cloud chat ${if (cloudChatId!=0L) cloudChatId else "not chosen yet"})" else "Not connected — use Connect Telegram bot"}\n")
+            append("${if (autoOn) "✅" else "ℹ️"} Automatic backup: ${if (autoOn) "ON (checks every ~15 min when online)" else "OFF — turn ON below, then permissions do the rest"}\n")
+            append("${if (delOn) "✅" else "ℹ️"} Delete after backup: ${if (delOn) "ON (only after Telegram verification)" else "OFF — files stay on the phone"}\n")
+            append("ℹ️ Unrestricted battery: set CloudNest to 'Unrestricted' in Battery settings so background backup is not killed (tap Battery button).\n")
+            append("ℹ️ On Xiaomi/Oppo/Vivo/Realme/Huawei/Samsung also allow Autostart and lock CloudNest in Recents.\n\n")
+            append("In Telegram: $uploaded file(s) uploaded from this phone, $removed removed from phone.\n")
+            append("Tap 'Scan device' to count waiting files. With All Files Access OFF the scan may show 0 on some phones — that is Android blocking it, not the backup failing.")
+        }
+        panel.text = text
+        log.add("Health screen shown: allFiles=${hasAllFilesAccess()} media=${hasMediaPermissions()} auto=$autoOn")
+    }
+
+    private fun scanDeviceFiles() {
+        if (!hasMediaPermissions() && !hasAllFilesAccess()) {
+            toast("Grant Photos/Videos permission or All Files Access first")
+            requestMediaPermissions(); return
+        }
+        panel.text = "Scanning device library (photos, videos, audio, documents)…"
+        bg.execute {
+            val r = runCatching {
+                val scanner = DeviceScanner(this@MainActivity)
+                val found = scanner.scan()
+                val pending = scanner.pending(found, crm.manifest(), prefs.approved())
+                val byCat = pending.groupBy { it.category }.mapValues { it.value.size }
+                "Device scan done\nFound on device: ${found.size} file(s)\nWaiting to upload: ${pending.size}\nBy category: ${byCat.entries.joinToString(", ") { "${it.key}=${it.value}" }}\n\nNext: tap 'Backup ALL waiting files now' or turn ON Automatic backup."
+            }
+            mainHandler.post { panel.text = r.getOrElse { "Scan failed: ${it.message}" } }
+        }
+    }
+
+    private fun backupAllPending() {
+        val client = tgClient() ?: return
+        if (cloudChatId == 0L) { toast("Choose a cloud chat first"); pickCloudChat(); return }
+        if (!hasMediaPermissions() && !hasAllFilesAccess()) { toast("Grant permission first so files can be read"); requestMediaPermissions(); return }
+        val dialog = ProgressDialog(this).apply { setTitle("Backing up all waiting files to Telegram…"); setProgressStyle(ProgressDialog.STYLE_HORIZONTAL); setCancelable(false); show() }
+        bg.execute {
+            val scanner = DeviceScanner(this@MainActivity)
+            val pending = scanner.pending(scanner.scan(), crm.manifest(), prefs.approved())
+            val engine = CloudBackupEngine(this@MainActivity)
+            var ok = 0; var fail = 0
+            dialog.max = pending.size.coerceAtLeast(1)
+            pending.forEachIndexed { idx, f ->
+                mainHandler.post { dialog.progress = idx + 1; dialog.setMessage("Uploading ${f.name} (${idx + 1}/${pending.size})") }
+                try {
+                    val entry = engine.uploadOne(client, cloudChatId, f.uri, f.name, f.category)
+                    ok++
+                    if (crm.settingBool(CrmStore.S_DELETE_AFTER_UPLOAD, false)) {
+                        if (engine.deleteOriginal(f.uri)) {
+                            val list = crm.manifest(); list.firstOrNull { it.id == entry.id }?.deletedLocal = true; crm.saveManifest(list)
+                        }
+                    }
+                } catch (e: Exception) { fail++; log.add("Auto backup-all failed ${f.name}: ${e.message}") }
+            }
+            mainHandler.post {
+                dialog.dismiss()
+                toast("Backup done: $ok uploaded, $fail failed")
+                panel.text = "Backup ALL finished\nUploaded: $ok\nFailed: $fail\n\n" + engine.manifestText()
+            }
+        }
+    }
+
+    private fun toggleAutoBackup() {
+        val cur = crm.settingBool(CrmStore.S_AUTO_BACKUP, false)
+        AlertDialog.Builder(this).setTitle("Automatic backup")
+            .setMessage("Currently ${if (cur) "ON" else "OFF"}.\n\nWhen ON: after you grant Photos/Videos (or All Files) permission and connect Telegram, CloudNest automatically scans and uploads new files in the background (WorkManager, about every 15 minutes when online). No need to pick files by hand.\n\nImportant: also set Battery to Unrestricted, otherwise the phone may kill background work.")
+            .setPositiveButton("Turn ${if (cur) "OFF" else "ON"}") { _, _ ->
+                val next = !cur
+                crm.setSettingBool(CrmStore.S_AUTO_BACKUP, next)
+                if (next) {
+                    AutoBackupWorker.schedule(this)
+                    if (!hasMediaPermissions() && !hasAllFilesAccess()) requestMediaPermissions()
+                    toast("Automatic backup ON — grant permissions, then it runs by itself")
+                } else {
+                    AutoBackupWorker.cancel(this)
+                    toast("Automatic backup OFF")
+                }
+                log.add("Automatic backup ${if (next) "ON" else "OFF"}")
+                showHealthAndPermissions()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     companion object {
         const val PICK = 101
         const val SAVE_RESTORE = 102
         const val REQUEST_NOTIFICATIONS = 44
+        const val REQUEST_MEDIA = 45
     }
 }

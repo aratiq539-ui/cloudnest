@@ -1,6 +1,6 @@
-# CloudNest 2.0.0 — Android Native Source
+# CloudNest 2.1.0 — Android Native Source
 
-CloudNest is a Kotlin + XML Android backup workspace. Version 2.0.0 keeps the
+CloudNest is a Kotlin + XML Android backup workspace. Version 2.1.0 keeps the
 complete 1.3.2 local system (AES-GCM local vault, category approval, duplicate
 finder, restore, biometric test, light/dark theme) and adds real Telegram
 cloud backup through the **Telegram Bot API**, an inbox/CRM, and a
@@ -21,12 +21,42 @@ bring-your-own-key AI agent (chat reply, voice-note STT/TTS, memory, tags).
 
 - Android Native: Kotlin + XML
 - Application ID: `com.arx.cloudnest`
-- Version: `2.0.0` (`versionCode = 200`)
+- Version: `2.1.0` (`versionCode = 210`)
 - `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`
 - JDK 17, Android Gradle Plugin 8.7.3, Gradle 8.9
 - Local-first storage; no Firebase dependency
 - New files: `TelegramBotClient.kt`, `AiClient.kt`, `CrmStore.kt`,
-  `CloudBackupEngine.kt`, `SecureStore.kt`
+  `CloudBackupEngine.kt`, `SecureStore.kt`,
+  `DeviceScanner.kt`, `AutoBackupWorker.kt`
+
+## What is new in 2.1.0 — automatic backup after permissions
+
+- **Health and permissions screen** (like the screenshot you sent): shows
+  All Files Access, Photos/Videos/Audio permission, Telegram connection,
+  automatic-backup status, delete-after-backup status, battery guidance,
+  and "In Telegram: N files uploaded, M removed" — all in one place.
+- **Grant All Files Access** button (opens the system screen; turn ON
+  "Allow access to manage all files") and **Allow Photos/Videos/Audio**
+  button (runtime permission). Without these Android blocks scanning —
+  that is why the old build showed 0 waiting files.
+- **DeviceScanner**: scans the whole MediaStore library (images, videos,
+  audio, documents/Downloads) — no more picking every file by hand.
+- **Scan device** button counts waiting files by category.
+- **Backup ALL waiting files now**: uploads every pending approved file
+  to the chosen Telegram cloud chat with progress, verification and
+  optional verified-delete.
+- **Automatic backup (WorkManager)**: when ON, about every 15 minutes
+  (online + battery-not-low) it scans and uploads new files in the
+  background with retry/backoff. Set Battery to Unrestricted and allow
+  Autostart (Xiaomi/Oppo/Vivo/Realme/Huawei/Samsung) or the phone may
+  kill it — the Health screen links those settings.
+- Manifest permissions now include READ_MEDIA_IMAGES/VIDEO/AUDIO and
+  REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.
+
+Why 2.0.0 showed "connected but nothing uploaded": the old build only
+uploaded the *last hand-picked file* when you tapped upload, and with no
+media permission the device library was invisible (scan = 0). 2.1.0 fixes
+both: permission → scan → upload automatically.
 
 ## What is new in 2.0.0
 
@@ -69,8 +99,8 @@ bring-your-own-key AI agent (chat reply, voice-note STT/TTS, memory, tags).
   This is what true "upload to my personal Saved Messages" needs.
 - Telegram voice/video **calls** (the Bot API cannot place calls; voice
   *notes* via STT/TTS are supported instead).
-- Scheduled/background cloud sync (WorkManager is in dependencies; the
-  scheduler is a follow-up — inbox sync is currently manual).
+- Scheduled background *inbox* sync (backup itself is scheduled in 2.1.0;
+  inbox/AI auto-reply still runs on manual sync).
 - Download/restore from cloud chat inside the app (files are in Telegram;
   open them in Telegram, or use the manifest file_id for a future restore).
 - Full Bengali localization (UI strings are English; AI replies follow the
