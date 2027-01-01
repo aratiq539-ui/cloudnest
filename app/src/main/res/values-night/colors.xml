@@ -1,0 +1,9 @@
+<resources>
+    <color name="screen_bg">#071522</color>
+    <color name="panel">#102638</color>
+    <color name="accent">#35A9FF</color>
+    <color name="accent_dark">#008BF5</color>
+    <color name="text_primary">#F4F8FB</color>
+    <color name="text_secondary">#A8BAC8</color>
+    <color name="panel_stroke">#244256</color>
+</resources>

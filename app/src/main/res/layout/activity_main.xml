@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/screen_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="CloudNest"
+            android:textColor="@color/text_primary"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="SECURE BACKUP WORKSPACE  ·  VERSION 2.0.0"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/connectionStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/panel"
+            android:padding="15dp"
+            android:text="Telegram cloud: Not connected · Local vault ready"
+            android:textColor="@color/accent"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHome"
+                style="@style/Widget.CloudNest.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Home" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFiles"
+                style="@style/Widget.CloudNest.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Files" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBackup"
+                style="@style/Widget.CloudNest.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Backup" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHistory"
+                style="@style/Widget.CloudNest.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="History" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSettings"
+                style="@style/Widget.CloudNest.NavButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Settings" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/sectionContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/panel"
+            android:lineSpacingExtra="4dp"
+            android:minHeight="124dp"
+            android:padding="17dp"
+            android:text="Welcome to CloudNest"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="FILE WORKSPACE"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/selectedFilesText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/panel"
+            android:minHeight="72dp"
+            android:padding="14dp"
+            android:text="No files selected"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnChooseFiles"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Choose files" />
+
+        <EditText
+            android:id="@+id/searchInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/accent"
+            android:hint="Search selected filenames"
+            android:inputType="text"
+            android:padding="12dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSearch"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Search files" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="BACKUP &amp; STORAGE TOOLS"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCategories"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Backup category approval" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStorage"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Device storage dashboard" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNetwork"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Wi-Fi / mobile network monitor" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPreview"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Preview selected file" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnProtect"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Protect selected file" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDuplicates"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Duplicate content finder" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLarge"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Large files finder (100 MB+)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnVaultBackup"
+            style="@style/Widget.CloudNest.PrimaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Create &amp; verify encrypted local backup" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRestore"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Restore local encrypted backup" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="SECURITY &amp; SETTINGS"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLog"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Activity history" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSetup"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Guided setup" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBiometric"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Biometric / device credential test" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTheme"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Switch light / dark theme" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNotify"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Test notification" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTelegram"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Telegram developer portal" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="TELEGRAM CLOUD (BOT API)"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTgConnect"
+            style="@style/Widget.CloudNest.PrimaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Connect Telegram bot (BotFather token)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTgProfile"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Telegram profile / connection status" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCloudChat"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Choose cloud backup chat" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCloudUpload"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Upload selected files to Telegram cloud" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCloudList"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Cloud backup history / manifest" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeleteLocal"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Delete device file after verified upload (toggle)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTgAccountLogin"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Telegram personal account (TDLib) setup" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="INBOX · CRM · AI AGENT"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnInbox"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Sync inbox (+ AI auto-reply if enabled)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnChatOpen"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Open conversation" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnReply"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Reply manually" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAiReply"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AI generate &amp; send reply" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAiAuto"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AI auto-reply on/off (this contact / global)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAiMemory"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Contact memory (AI CRM)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAiTags"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AI suggest contact tags" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnVoiceSend"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Send last reply as voice note (TTS)" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEmoji"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Emoji / premium custom emoji" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAiSettings"
+            style="@style/Widget.CloudNest.ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AI agent settings (API key, persona, voice)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingBottom="12dp"
+            android:text="CloudNest 2.0.0 · Local AES-GCM vault + Telegram Bot cloud backup (verified before any local delete). Personal Saved Messages need TDLib login — see README."
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

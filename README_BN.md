@@ -1,0 +1,113 @@
+# CloudNest 2.0.0 — Android Native Source
+
+CloudNest is a Kotlin + XML Android backup workspace. Version 2.0.0 keeps the
+complete 1.3.2 local system (AES-GCM local vault, category approval, duplicate
+finder, restore, biometric test, light/dark theme) and adds real Telegram
+cloud backup through the **Telegram Bot API**, an inbox/CRM, and a
+bring-your-own-key AI agent (chat reply, voice-note STT/TTS, memory, tags).
+
+> **Important honesty note (read this):** In 1.3.2 the Telegram features were
+> test placeholders only — nothing ever uploaded anywhere. In 2.0.0 the cloud
+> features work through a **bot** you create yourself (@BotFather). A bot
+> **cannot** read your personal account's Saved Messages. Uploads go to the
+> chat you choose (your own chat with the bot, or a private channel/group
+> where the bot is admin). Personal-account login via TDLib (your own
+> Saved Messages) requires the native TDLib library plus your own
+> `api_id`/`api_hash` from my.telegram.org — the settings UI and flow are
+> prepared in this build, the native login is the next step. Never paste
+> OTPs, 2-step passwords or api_hash into chat/support messages.
+
+## Project configuration
+
+- Android Native: Kotlin + XML
+- Application ID: `com.arx.cloudnest`
+- Version: `2.0.0` (`versionCode = 200`)
+- `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`
+- JDK 17, Android Gradle Plugin 8.7.3, Gradle 8.9
+- Local-first storage; no Firebase dependency
+- New files: `TelegramBotClient.kt`, `AiClient.kt`, `CrmStore.kt`,
+  `CloudBackupEngine.kt`, `SecureStore.kt`
+
+## What is new in 2.0.0
+
+### Telegram Bot cloud backup (works now, with your own bot token)
+- Connect with a BotFather token (encrypted on-device via Android Keystore).
+- Choose a cloud chat (your chat with the bot / a private channel with the bot as admin).
+- Upload selected files with `sendDocument`, progress bar, SHA-256 computed
+  before and after the local copy, and verification (message_id + file_id +
+  size must match) before anything is marked successful.
+- Every upload writes a manifest entry locally **and** sends a manifest JSON
+  document to the same Telegram chat.
+- Optional "delete device file after verified upload": only after
+  verification succeeds, and only if Android SAF allows the delete.
+- Cloud backup history / manifest viewer inside the app.
+
+### Inbox + CRM
+- Sync inbox with `getUpdates`; contacts, previews, timestamps are stored locally.
+- Open a conversation, reply manually, see full history with direction/time.
+- Per-contact AI memory, notes, tags, and AI on/off per contact.
+
+### AI agent (bring your own key — OpenAI-compatible)
+- Configure base URL + API key + model (OpenAI, OpenRouter, Groq, Gemini
+  OpenAI-compat, any compatible gateway). Key is Keystore-encrypted.
+- Persona/system prompt per your business.
+- Manual "AI generate & send reply" and optional auto-reply on inbox sync
+  (global toggle + per-contact toggle).
+- Voice notes: incoming voice/audio is downloaded and transcribed (STT,
+  default `whisper-1`); replies can be sent as voice notes (TTS, default
+  `gpt-4o-mini-tts`, voice `alloy`).
+- AI memory: after each AI reply the conversation is summarized into the
+  contact's memory; tags can be suggested automatically.
+- Emoji picker + optional premium `custom_emoji_id` prepended to AI replies
+  (Bot API `custom_emoji` entity; Telegram may reject it for bots, in which
+  case the app falls back to plain text).
+
+## Still NOT implemented — do not treat these as working
+
+- Personal Telegram account login / TDLib session (api_id/phone fields and
+  the flow are prepared; native TDLib library is the next build step).
+  This is what true "upload to my personal Saved Messages" needs.
+- Telegram voice/video **calls** (the Bot API cannot place calls; voice
+  *notes* via STT/TTS are supported instead).
+- Scheduled/background cloud sync (WorkManager is in dependencies; the
+  scheduler is a follow-up — inbox sync is currently manual).
+- Download/restore from cloud chat inside the app (files are in Telegram;
+  open them in Telegram, or use the manifest file_id for a future restore).
+- Full Bengali localization (UI strings are English; AI replies follow the
+  customer's language).
+
+## File-safety policy
+
+- CloudNest never deletes a local original before the Telegram upload is
+  verified (message + file_id + size + SHA-256 of the local copy).
+- Local AES-GCM vault backups (1.3.2 system) are unchanged and still work
+  offline. A vault backup lives in app-private storage; if app data is
+  cleared or the Keystore key is lost it may become unreadable.
+- Deleting the device original after cloud upload requires SAF delete
+  permission; if Android denies it, the file simply stays and the manifest
+  records `deletedLocal=false`.
+
+## How to use the cloud features
+
+1. In Telegram, message **@BotFather** → `/newbot` → copy the token.
+2. Open your new bot and send `/start`.
+3. In CloudNest: **Connect Telegram bot** → paste token → test.
+4. **Sync inbox** once (this finds your chat), then **Choose cloud backup chat**.
+5. Select files → **Upload selected files to Telegram cloud**.
+6. (Optional) Turn on "Delete device file after verified upload" first if
+   you want device cleanup after verification.
+7. For AI: **AI agent settings** → paste your API key (OpenAI/OpenRouter/
+   Groq…), model and persona → open a conversation → **AI generate & send reply**.
+
+## Build
+
+```bash
+gradle wrapper --gradle-version 8.9 --distribution-type bin
+./gradlew testDebugUnitTest assembleDebug
+```
+
+GitHub Actions (`.github/workflows/build-apk.yml`) builds debug APK on
+push/PR to `main` and supports manual signed release APK/AAB with the usual
+signing secrets. This source package was syntax-checked with `kotlinc`
+for the pure-JVM clients; a full Android Gradle build must run in Android
+Studio / AndroidIDE / GitHub Actions (no Android SDK in the authoring env).

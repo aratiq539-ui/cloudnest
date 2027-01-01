@@ -1,5 +1,2 @@
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn org.conscrypt.**
--keep class org.drinkless.tdlib.** { *; }
--keepclasseswithmembernames class * { native <methods>; }
+# CloudNest currently ships with release minification disabled.
+# Add narrowly scoped keep rules here when third-party SDKs are integrated.
