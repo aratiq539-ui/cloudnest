@@ -9,6 +9,14 @@ import java.util.UUID
 
 data class AiChatMessage(val role: String, val content: String)
 
+/** Structured lead analysis result (2.3.0). */
+data class LeadInsight(
+    var stage: String = "",
+    var score: Int = 0,
+    var summary: String = "",
+    var tags: List<String> = emptyList()
+)
+
 /**
  * OpenAI-compatible client. Works with OpenAI, OpenRouter, Groq, Gemini
  * (OpenAI-compat endpoint) or any compatible gateway, configured by the
@@ -44,6 +52,54 @@ class AiClient(private val baseUrl: String, private val apiKey: String, private 
             "describing this customer.\n\nMemory:\n$memory\n\nRecent messages:\n$transcript"
         return chat("You are a CRM tagging assistant.", emptyList(), prompt)
             .split(",", "।", "\n").map { it.trim().trim('•', '-', ' ').replace(" ", "-") }.filter { it.isNotBlank() }.take(5)
+    }
+
+    /**
+     * ONE call that returns both the updated memory summary and tags as
+     * JSON (2.3.1 optimization: replaces the two separate summarize +
+     * tag calls). Parsing is tolerant; malformed output yields an empty
+     * insight instead of an exception. Reuses the same JSON shape as
+     * [analyzeLead] (stage/score default to 0 and are ignored here).
+     */
+    fun summarizeAndTag(existingMemory: String, transcript: String): LeadInsight {
+        val prompt = "Update the customer CRM memory and tags.\n" +
+            "Reply with ONLY a JSON object like: " +
+            "{\"summary\":\"factual memory max 120 words: needs, preferences, promises, open issues, language\",\"tags\":[\"short-tag\",\"another-tag\"]}\n" +
+            "tags: at most 5, lowercase, hyphens instead of spaces.\n\n" +
+            "Existing memory:\n$existingMemory\n\nConversation:\n$transcript"
+        val raw = chat("You maintain accurate CRM memory notes and tags. Output JSON only.", emptyList(), prompt)
+        return parseInsightJson(raw)
+    }
+
+    /** Shared tolerant JSON → LeadInsight parser for analyzeLead/summarizeAndTag. */
+    private fun parseInsightJson(raw: String): LeadInsight {
+        val start = raw.indexOf('{'); val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) return LeadInsight()
+        val o = runCatching { JSONObject(raw.substring(start, end + 1)) }.getOrNull() ?: return LeadInsight()
+        val tags = mutableListOf<String>()
+        o.optJSONArray("tags")?.let { a -> for (i in 0 until a.length()) a.optString(i).trim().takeIf { it.isNotBlank() }?.let(tags::add) }
+        return LeadInsight(
+            stage = o.optString("stage").trim().lowercase().replace(" ", "-"),
+            score = o.optInt("score", 0).coerceIn(0, 100),
+            summary = o.optString("summary").trim(),
+            tags = tags.take(6)
+        )
+    }
+
+    /**
+     * Analyze intent and return stage + score + memory summary + tags.
+     * Asks the model for JSON only; parsing is tolerant (falls back to
+     * empty insight on any malformed output instead of crashing).
+     */
+    fun analyzeLead(memory: String, transcript: String): LeadInsight {
+        val stages = "new, engaged, qualified, interested, customer, closed"
+        val prompt = "Analyze this customer conversation for CRM lead management.\n" +
+            "Reply with ONLY a JSON object like: " +
+            "{\"stage\":\"engaged\",\"score\":45,\"summary\":\"short factual memory max 100 words\",\"tags\":[\"price-sensitive\",\"student\"]}\n" +
+            "stage must be one of: $stages. score is intent 0-100 (100 = ready to buy/book now).\n\n" +
+            "Existing memory:\n$memory\n\nConversation:\n$transcript"
+        val raw = chat("You are a precise CRM lead-analysis assistant. Output JSON only.", emptyList(), prompt)
+        return parseInsightJson(raw)
     }
 
     /** Speech-to-text via /audio/transcriptions (e.g. whisper-1). Returns text. */

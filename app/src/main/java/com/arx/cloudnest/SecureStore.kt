@@ -67,5 +67,6 @@ class SecureStore(context: Context) {
     companion object {
         const val KEY_BOT_TOKEN = "tg_bot_token"
         const val KEY_AI_API_KEY = "ai_api_key"
+        const val KEY_TDLIB_API_HASH = "tdlib_api_hash"
     }
 }

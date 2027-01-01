@@ -52,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var cloudChatId: Long = 0L
     private var openChatId: Long = 0L
+    private var tdlibClient: TdlibClient? = null
+    private var tdlibSavedChatId: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +126,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnBackupAll).setOnClickListener { backupAllPending() }
         findViewById<Button>(R.id.btnBattery).setOnClickListener { requestUnrestrictedBattery() }
         findViewById<Button>(R.id.btnAppSettings).setOnClickListener { openAppSettings() }
+        findViewById<Button>(R.id.btnTdlibLogin).setOnClickListener { tdlibLoginDialog() }
+        findViewById<Button>(R.id.btnTdlibCode).setOnClickListener { tdlibCodeDialog() }
+        findViewById<Button>(R.id.btnTdlibUpload).setOnClickListener { tdlibUploadSelected() }
+        findViewById<Button>(R.id.btnTdlibStatus).setOnClickListener { tdlibStatus() }
+        findViewById<Button>(R.id.btnInboxAutoToggle).setOnClickListener { toggleInboxAutomation() }
+        findViewById<Button>(R.id.btnInboxAutoRun).setOnClickListener { runInboxAutomationNow() }
+        findViewById<Button>(R.id.btnLeadPipeline).setOnClickListener { panel.text = InboxAutomationEngine(this).pipelineText() }
+        findViewById<Button>(R.id.btnAutomationSettings).setOnClickListener { automationSettingsDialog() }
+        findViewById<Button>(R.id.btnBroadcastQueue).setOnClickListener { queueBroadcastDialog() }
+        findViewById<Button>(R.id.btnAutomationStatus).setOnClickListener { showAutomationStatus() }
 
         prefs.selected().forEach { value -> runCatching { selected.add(Uri.parse(value)) } }
         refresh()
@@ -145,7 +157,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSection(section: String) {
         panel.text = when (section) {
-            "Home" -> "CloudNest 2.1.0\n\nSelected files: ${selected.size}\nEncrypted local backups: ${vault.items().size}\nLocal vault size: ${formatBytes(vault.totalBytes())}\nTelegram Bot: ${if (secure.has(SecureStore.KEY_BOT_TOKEN)) "Connected" else "Not connected"}\n\nLocal encrypted backup and restore are available."
+            "Home" -> "CloudNest 2.2.0\n\nSelected files: ${selected.size}\nEncrypted local backups: ${vault.items().size}\nLocal vault size: ${formatBytes(vault.totalBytes())}\nTelegram Bot: ${if (secure.has(SecureStore.KEY_BOT_TOKEN)) "Connected" else "Not connected"}\n\nLocal encrypted backup and restore are available."
             "Files" -> "File workspace\nSelect files, search names, preview supported formats, check duplicates and review large files."
             "Backup" -> "Backup center\nCategory approval: ${prefs.approved().size}/${CloudNestPrefs.categories.size}\nEncrypted local vault: Ready\nTelegram cloud transfer: Not connected in this build."
             "History" -> log.read()
@@ -738,30 +750,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun aiReplyInternal(client: TelegramBotClient, chatId: Long, incomingText: String, replyTo: Long): String {
+        // 2.3.1: delegate to AiAgentEngine (single implementation for UI + worker).
+        // Loads contact/history once here and passes them in — no repeated disk reads.
         val ai = aiClientOrNull() ?: error("AI API key not configured")
         val contact = crm.contacts().firstOrNull { it.chatId == chatId }
-        val history = crm.messages(chatId).takeLast(12).map { AiChatMessage(if (it.direction == "in") "user" else "assistant", it.text) }
-        val persona = crm.setting(CrmStore.S_AI_PERSONA, "You are a helpful support assistant for CloudNest. Reply in the same language as the user, briefly and politely.")
-        val system = persona + "\n\nCustomer memory:\n" + (contact?.memory ?: "") + "\nTags: " + (contact?.tags?.joinToString(", ") ?: "")
-        val reply = ai.chat(system, history, incomingText)
-        val emojiId = crm.setting(CrmStore.S_CUSTOM_EMOJI_ID, "")
-        client.sendMessage(chatId, reply, if (replyTo > 0) replyTo else null, emojiId)
-        crm.addMessage(CrmMessage(chatId = chatId, direction = "out", senderName = "AI", text = reply, timestamp = System.currentTimeMillis(), aiGenerated = true))
-        crm.upsertContact(CrmContact(chatId = chatId, lastMessageAt = System.currentTimeMillis(), lastPreview = reply))
-        // Update memory in background (best-effort).
-        runCatching {
-            val transcript = crm.messages(chatId).takeLast(20).joinToString("\n") { "${it.senderName}: ${it.text}" }
-            val newMemory = ai.summarizeMemory(contact?.memory.orEmpty(), transcript)
-            if (newMemory.isNotBlank()) crm.updateContact(chatId) { it.memory = newMemory.take(1200) }
-        }
-        if (crm.settingBool(CrmStore.S_VOICE_REPLY, false)) {
-            runCatching {
-                val f = File(crm.mediaDir(), "ai_voice_${System.currentTimeMillis()}.mp3")
-                ai.speechToFile(reply, f, crm.setting(CrmStore.S_TTS_VOICE, "alloy"), crm.setting(CrmStore.S_TTS_MODEL, "gpt-4o-mini-tts"))
-                client.sendVoice(chatId, f)
-            }
-        }
-        return reply
+        val history = crm.messages(chatId)
+        return AiAgentEngine(this).reply(client, ai, chatId, incomingText, replyTo, contact, history)
     }
 
     private fun aiReplyForOpenChat() {
@@ -853,6 +847,95 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Paste a custom_emoji_id to prepend to AI replies. Leave empty for normal emoji. Animated premium emoji may not render for bots — Telegram decides.")
             .setView(input).setPositiveButton("Save") { _, _ -> crm.setSetting(CrmStore.S_CUSTOM_EMOJI_ID, input.text.toString().trim()); toast("Saved") }
             .setNegativeButton("Cancel", null).show()
+    }
+
+    // ================= Inbox Automation (2.3.0) =================
+    private fun toggleInboxAutomation() {
+        val cur = crm.settingBool(CrmStore.S_INBOX_AUTO, false)
+        crm.setSettingBool(CrmStore.S_INBOX_AUTO, !cur)
+        if (!cur) {
+            InboxAutomationWorker.schedule(this)
+            toast("Inbox automation ON — background worker every ~15 min (needs network + battery not low)")
+        } else {
+            InboxAutomationWorker.cancel(this)
+            toast("Inbox automation OFF")
+        }
+        panel.text = InboxAutomationEngine(this).automationStatusText()
+    }
+
+    private fun runInboxAutomationNow() {
+        val client = tgClient() ?: return
+        panel.text = "Running inbox automation… (sync, AI reply, lead scoring, follow-ups, queue)"
+        bg.execute {
+            val result = runCatching {
+                val ai = AiAgentEngine.aiClient(this@MainActivity)
+                val engine = InboxAutomationEngine(this@MainActivity)
+                val r = engine.processUpdates(client, ai, autoReply = true)
+                val followUps = engine.runFollowUps(client, ai)
+                val queued = engine.processOutboundQueue(client)
+                "New messages: ${r.newMessages}\nAuto-replies: ${r.autoReplied}\nWelcome sent: ${r.welcomed}\n" +
+                    "Leads updated: ${r.leadsUpdated}\nFollow-ups sent: $followUps\nQueue sent: $queued\n\n" +
+                    engine.automationStatusText()
+            }
+            mainHandler.post {
+                panel.text = result.getOrElse { "Automation failed: ${it.message}\n\nCheck bot token / AI key / network." }
+            }
+        }
+    }
+
+    private fun showAutomationStatus() {
+        val engine = InboxAutomationEngine(this)
+        val queue = crm.queueTasks().takeLast(15)
+        val queueText = if (queue.isEmpty()) "Queue is empty." else queue.joinToString("\n") {
+            "• [${it.status}] chat ${it.chatId} (${it.kind}) attempts=${it.attempts} ${it.text.take(50)}${if (it.lastError.isNotBlank()) " — ${it.lastError}" else ""}"
+        }
+        panel.text = engine.automationStatusText() + "\n\nOutbound queue (latest):\n" + queueText
+    }
+
+    private fun automationSettingsDialog() {
+        val view = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(48, 24, 48, 8) }
+        fun field(hint: String, value: String): EditText = EditText(this).apply { this.hint = hint; setText(value) }
+        val welcomeF = field("Auto welcome on /start (ON/OFF)", if (crm.settingBool(CrmStore.S_AUTO_WELCOME, false)) "ON" else "OFF")
+        val scoringF = field("AI lead scoring (ON/OFF)", if (crm.settingBool(CrmStore.S_LEAD_SCORING, false)) "ON" else "OFF")
+        val followF = field("Auto follow-ups (ON/OFF)", if (crm.settingBool(CrmStore.S_FOLLOW_UP, false)) "ON" else "OFF")
+        val hoursF = field("Follow-up interval in hours (1-720)", crm.setting(CrmStore.S_FOLLOW_UP_HOURS, "24"))
+        val queueF = field("Outbound queue processing (ON/OFF)", if (crm.settingBool(CrmStore.S_OUTBOUND_QUEUE, true)) "ON" else "OFF")
+        val quietStartF = field("Quiet hours start (0-23)", crm.setting(CrmStore.S_QUIET_START, "23"))
+        val quietEndF = field("Quiet hours end (0-23)", crm.setting(CrmStore.S_QUIET_END, "7"))
+        listOf(welcomeF, scoringF, followF, hoursF, queueF, quietStartF, quietEndF).forEach { view.addView(it) }
+        fun onOff(s: String, def: Boolean): Boolean = when (s.trim().uppercase()) {
+            "ON", "TRUE", "YES", "1" -> true; "OFF", "FALSE", "NO", "0" -> false; else -> def
+        }
+        AlertDialog.Builder(this).setTitle("Inbox automation settings")
+            .setMessage("Auto-reply itself is controlled by the AI auto-reply toggle. Quiet hours pause welcome/reply/follow-up/queue sends (inbox is still stored). Follow-ups: max 3 per lead, only for engaged private chats.")
+            .setView(view)
+            .setPositiveButton("Save") { _, _ ->
+                crm.setSettingBool(CrmStore.S_AUTO_WELCOME, onOff(welcomeF.text.toString(), false))
+                crm.setSettingBool(CrmStore.S_LEAD_SCORING, onOff(scoringF.text.toString(), false))
+                crm.setSettingBool(CrmStore.S_FOLLOW_UP, onOff(followF.text.toString(), false))
+                crm.setSetting(CrmStore.S_FOLLOW_UP_HOURS, hoursF.text.toString().trim().ifBlank { "24" })
+                crm.setSettingBool(CrmStore.S_OUTBOUND_QUEUE, onOff(queueF.text.toString(), true))
+                crm.setSetting(CrmStore.S_QUIET_START, quietStartF.text.toString().trim().ifBlank { "23" })
+                crm.setSetting(CrmStore.S_QUIET_END, quietEndF.text.toString().trim().ifBlank { "7" })
+                toast("Automation settings saved")
+                panel.text = InboxAutomationEngine(this).automationStatusText()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun queueBroadcastDialog() {
+        val input = EditText(this).apply { hint = "Broadcast message to all private contacts…" }
+        AlertDialog.Builder(this).setTitle("Queue broadcast")
+            .setMessage("The message is queued first, then sent by 'Run inbox automation now' or the background worker (with retries). Only users who messaged your bot can receive it.")
+            .setView(input)
+            .setPositiveButton("Queue") { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isBlank()) { toast("Message is empty"); return@setPositiveButton }
+                val targets = crm.contacts().filter { it.chatType == "private" }.map { it.chatId }
+                if (targets.isEmpty()) { toast("No private contacts yet — sync inbox first"); return@setPositiveButton }
+                val queued = AiAgentEngine(this).queueBroadcast(targets, text)
+                toast("Queued $queued message(s). Tap 'Automation status' to track, or run automation now.")
+                panel.text = InboxAutomationEngine(this).automationStatusText()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun aiSettingsDialog() {
@@ -1038,6 +1121,148 @@ class MainActivity : AppCompatActivity() {
                 showHealthAndPermissions()
             }.setNegativeButton("Cancel", null).show()
     }
+
+
+    // ================= TDLib personal account -> Saved Messages (2.2.0) =================
+    private fun tdlibClientOrNull(): TdlibClient? {
+        tdlibClient?.let { return it }
+        val apiId = crm.setting(CrmStore.S_TG_API_ID, "").toIntOrNull()
+        val apiHash = secure.get(SecureStore.KEY_TDLIB_API_HASH)
+        if (apiId == null || apiHash.isBlank()) { toast("TDLib: set api_id/api_hash first (personal account setup)"); return null }
+        if (!TdlibNative.ensureLoaded()) {
+            toast("TDLib native library (libtdjson.so) not in this build yet — Bot API still works. See README 'TDLib setup'.")
+            log.add("TDLib unavailable: ${TdlibNative.error}")
+            return null
+        }
+        val client = TdlibClient(this, apiId, apiHash,
+            File(filesDir, "tdlib/db"), File(filesDir, "tdlib/files")) { update ->
+            val st = TdlibAuthFlow.stateOf(update)
+            mainHandler.post {
+                when (st) {
+                    TdlibAuthFlow.WAIT_CODE -> toast("Telegram code sent — tap 'Enter Telegram code'")
+                    TdlibAuthFlow.WAIT_PASSWORD -> toast("Two-step password needed — tap 'Enter Telegram code' and type password")
+                    TdlibAuthFlow.READY -> { toast("TDLib logged in"); refreshTdlibSavedChat() }
+                }
+            }
+        }
+        tdlibClient = client
+        return client
+    }
+
+    private fun refreshTdlibSavedChat() {
+        val client = tdlibClient ?: return
+        bg.execute {
+            runCatching {
+                val me = client.getMe()
+                val chatId = client.getSavedMessagesChatId()
+                tdlibSavedChatId = chatId
+                crm.setSettingLong(CrmStore.S_TDLIB_SAVED_CHAT_ID, chatId)
+                crm.setSettingLong(CrmStore.S_TDLIB_USER_ID, me.optLong("id"))
+                crm.setSetting(CrmStore.S_TDLIB_USERNAME, me.optString("username"))
+                mainHandler.post { toast("Saved Messages ready (chat $chatId)"); showHealthAndPermissions() }
+            }.onFailure { mainHandler.post { toast("TDLib ready check failed: ${it.message}") } }
+        }
+    }
+
+    private fun tdlibLoginDialog() {
+        val view = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(48, 24, 48, 8) }
+        fun field(hint: String, value: String): EditText = EditText(this).apply { this.hint = hint; setText(value) }
+        val idF = field("api_id (my.telegram.org/apps)", crm.setting(CrmStore.S_TG_API_ID, ""))
+        val hashF = field("api_hash (encrypted on device)", if (secure.has(SecureStore.KEY_TDLIB_API_HASH)) "•••••••• (saved)" else "")
+        val phoneF = field("Phone +880…", crm.setting(CrmStore.S_TDLIB_PHONE, crm.setting(CrmStore.S_TG_ACCOUNT_PHONE, "")))
+        view.addView(idF); view.addView(hashF); view.addView(phoneF)
+        AlertDialog.Builder(this).setTitle("Telegram personal account (TDLib)")
+            .setMessage("This logs in YOUR Telegram account so files go to your own Saved Messages.\n\n1) Get api_id + api_hash at my.telegram.org/apps\n2) Enter phone, tap Login\n3) Enter the code Telegram sends you (in Telegram app / SMS)\n4) If you have 2-step verification, enter that password too.\n\napi_hash is encrypted on this device. OTP/password are never stored or logged. Never share them in chat.\n\nNote: this needs libtdjson.so in the APK — if it is missing you will see a clear message and Bot API keeps working.")
+            .setView(view)
+            .setPositiveButton("Login") { _, _ ->
+                val apiId = idF.text.toString().trim()
+                val hash = hashF.text.toString().trim()
+                val phone = phoneF.text.toString().trim()
+                if (apiId.isBlank() || phone.isBlank()) { toast("api_id and phone are required"); return@setPositiveButton }
+                crm.setSetting(CrmStore.S_TG_API_ID, apiId)
+                crm.setSetting(CrmStore.S_TDLIB_PHONE, phone)
+                if (hash.isNotBlank() && !hash.startsWith("••••")) secure.put(SecureStore.KEY_TDLIB_API_HASH, hash)
+                bg.execute {
+                    val r = runCatching {
+                        val client = tdlibClientOrNull() ?: error("TDLib not available in this build")
+                        client.setPhoneNumber(phone)
+                        true
+                    }
+                    mainHandler.post {
+                        r.onSuccess { toast("Code sent to Telegram — tap 'Enter Telegram code'") }
+                         .onFailure { toast("TDLib login failed: ${it.message}") }
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun tdlibCodeDialog() {
+        val client = tdlibClientOrNull() ?: return
+        val input = EditText(this).apply { hint = "Telegram code OR 2-step password" }
+        AlertDialog.Builder(this).setTitle("Enter Telegram code / password")
+            .setMessage("Type the code Telegram sent you. If 2-step verification is on and it asks for a password, type your 2-step password instead. Nothing is stored.")
+            .setView(input)
+            .setPositiveButton("Submit") { _, _ ->
+                val v = input.text.toString().trim(); if (v.isBlank()) return@setPositiveButton
+                bg.execute {
+                    val r = runCatching {
+                        try { client.checkAuthenticationCode(v) }
+                        catch (e: Exception) { client.checkAuthenticationPassword(v) }
+                    }
+                    mainHandler.post {
+                        r.onSuccess { toast("Accepted — checking Saved Messages…"); refreshTdlibSavedChat() }
+                         .onFailure { toast("Code/password rejected: ${it.message}") }
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun tdlibStatus() {
+        val native = TdlibNative.ensureLoaded()
+        val saved = crm.settingLong(CrmStore.S_TDLIB_SAVED_CHAT_ID, 0L)
+        panel.text = "TDLib (personal account) status\n" +
+            "Native libtdjson.so: ${if (native) "loaded" else "NOT in build (${TdlibNative.error.ifBlank { "missing" }})"}\n" +
+            "api_id saved: ${crm.setting(CrmStore.S_TG_API_ID, "").isNotBlank()}\n" +
+            "api_hash saved (encrypted): ${secure.has(SecureStore.KEY_TDLIB_API_HASH)}\n" +
+            "Logged-in user: @${crm.setting(CrmStore.S_TDLIB_USERNAME, "")} (id ${crm.settingLong(CrmStore.S_TDLIB_USER_ID, 0L)})\n" +
+            "Saved Messages chat: ${if (saved != 0L) saved else "not resolved yet — login first"}\n\n" +
+            "Bot API cloud (previous section) works without any of this."
+    }
+
+    private fun tdlibUploadSelected() {
+        if (selected.isEmpty()) { toast("Select files first"); return }
+        val client = tdlibClientOrNull() ?: return
+        var saved = crm.settingLong(CrmStore.S_TDLIB_SAVED_CHAT_ID, tdlibSavedChatId)
+        val dialog = ProgressDialog(this).apply { setTitle("Uploading to Saved Messages (TDLib)…"); setProgressStyle(ProgressDialog.STYLE_HORIZONTAL); setCancelable(false); show() }
+        val snapshot = selected.toList()
+        bg.execute {
+            val r = runCatching {
+                if (saved == 0L) { saved = client.getSavedMessagesChatId(); crm.setSettingLong(CrmStore.S_TDLIB_SAVED_CHAT_ID, saved) }
+                val engine = TdlibSavedMessagesEngine(this@MainActivity)
+                var ok = 0; var fail = 0
+                dialog.max = snapshot.size.coerceAtLeast(1)
+                snapshot.forEachIndexed { idx, uri ->
+                    mainHandler.post { dialog.progress = idx + 1; dialog.setMessage("Uploading ${name(uri)}") }
+                    try {
+                        val entry = engine.uploadOne(client, saved, uri, name(uri), categoryOf(uri))
+                        ok++
+                        if (crm.settingBool(CrmStore.S_DELETE_AFTER_UPLOAD, false) && engineDeleteOriginal(uri)) {
+                            val list = crm.manifest(); list.firstOrNull { it.id == entry.id }?.deletedLocal = true; crm.saveManifest(list)
+                        }
+                    } catch (e: Exception) { fail++; log.add("TDLib upload failed ${name(uri)}: ${e.message}") }
+                }
+                ok to fail
+            }
+            mainHandler.post {
+                dialog.dismiss()
+                r.onSuccess { (ok, fail) -> toast("Saved Messages: $ok uploaded, $fail failed"); panel.text = engineText() }
+                 .onFailure { toast("TDLib upload failed: ${it.message}"); panel.text = "TDLib upload failed: ${it.message}" }
+            }
+        }
+    }
+
+    private fun engineText(): String = CloudBackupEngine(this).manifestText()
+    private fun engineDeleteOriginal(uri: Uri): Boolean = CloudBackupEngine(this).deleteOriginal(uri)
 
     companion object {
         const val PICK = 101

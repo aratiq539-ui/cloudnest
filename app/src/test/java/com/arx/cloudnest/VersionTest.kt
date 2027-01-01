@@ -5,12 +5,12 @@ import org.junit.Test
 
 class VersionTest {
     @Test
-    fun versionCodeIs210() {
-        assertEquals(210, BuildConfig.VERSION_CODE)
+    fun versionCodeIs231() {
+        assertEquals(231, BuildConfig.VERSION_CODE)
     }
 
     @Test
-    fun versionNameIs210() {
-        assertEquals("2.1.0", BuildConfig.VERSION_NAME)
+    fun versionNameIs231() {
+        assertEquals("2.3.1", BuildConfig.VERSION_NAME)
     }
 }

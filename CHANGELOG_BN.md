@@ -1,5 +1,31 @@
 # CloudNest — পরিবর্তন তালিকা
 
+## 2.3.1
+- Code review + optimization: AiAgentEngine ও InboxAutomationEngine rewrite।
+  - Settings snapshot: প্রতি run-এ একবার মাত্র settings পড়া হয় (আগে প্রতি message-এ SharedPreferences lookup)।
+  - Contacts একবার load করে in-memory map-এ আপডেট, শেষে একবার saveContacts (আগে প্রতি message-এ full JSON read+write)।
+  - History প্রতি chat-এ একবার load করে reply/scoring/memory-তে reuse (আগে ৩ বার disk read)।
+  - Memory+tags এখন ONE AI call (AiClient.summarizeAndTag, JSON) — আগের ২টি sequential call-এর বদলে; ছোট chat (<3 turn)-এ memory refresh skip করে token বাঁচায়।
+  - Reply + lead analysis একই turn-এ একটি call share করে; offset প্রতি message-এ save হয় (crash-এ replay নেই)।
+  - Outbound queue: সব status change একবারে updateTasks দিয়ে লেখা; ব্যর্থ send-এ exponential backoff (nextAttemptAt)।
+  - Broadcast batch: enqueueTasks দিয়ে এক read + এক write; TTS/voice temp file পাঠানোর পর delete।
+  - MainActivity.aiReplyInternal এখন AiAgentEngine-এ delegate করে (duplicate logic সরানো হয়েছে)।
+- ZIP structure: এখন সব ফাইল ZIP root-এ সরাসরি থাকে (আলাদা CloudNest-2.0.0 ফোল্ডার নেই)।
+
+## 2.3.0
+- AI Agent + CRM-এর সাথে Telegram ইনবক্স অটোমেশন: InboxAutomationEngine (poll → CRM store → welcome → AI auto-reply → lead scoring → follow-up → outbound queue), AiAgentEngine (এক জায়গায় system prompt + memory/tags + voice reply), InboxAutomationWorker (WorkManager ~15 min, network+battery constraints, backoff)।
+- Lead pipeline: stage (new→engaged→qualified→interested→customer→closed), AI score 0-100, summary ও tags — CRM lead pipeline বাটনে দেখা যায়।
+- Follow-up: প্রতি লিডে সর্বোচ্চ ৩টি, interval সেটিংযোগ্য (default ২৪ ঘণ্টা), quiet hours (default 23:00–07:00) চলাকালে কোনো পাঠানো হয় না।
+- Outbound queue: broadcast queue করে রাখা হয়, background/manual run-এ retry (সর্বোচ্চ ৩ attempt) সহ পাঠানো হয়।
+- UI: Inbox automation ON/OFF, Run now, CRM lead pipeline, Automation settings, Queue broadcast, Automation status বাটন।
+- আগের সবকিছু অক্ষত: local AES-GCM vault, Bot API cloud backup, TDLib Saved Messages কোড, Health/Permissions।
+
+## 2.2.0
+- TDLib integration: TdlibClient (JSON interface, auth, getMe, Saved Messages chat, document/text send), TdlibSavedMessagesEngine (SHA-256 + verification + manifest, একই safety contract), TdlibAuthFlow state helper।
+- UI: Telegram personal login (api_id/api_hash/phone), code/2-step password entry, Saved Messages upload, TDLib status। api_hash Keystore-encrypted।
+- CI fix: setup-android সরিয়ে runner-এর preinstalled sdkmanager ব্যবহার + license hash সরাসরি লেখা (নতুন cmdline-tools 20.x license prompt-এ আটকে যাওয়া সমস্যার fix), setup-java v5।
+- Native libtdjson.so এখনো APK-তে যোগ করতে হবে (README-র TDLib setup ধাপ) — না থাকলে অ্যাপ স্পষ্ট বার্তা দেখায়, Bot API আগের মতোই কাজ করে।
+
 ## 2.1.0
 - Health and permissions স্ক্রিন: All Files Access, Photos/Videos/Audio permission, Telegram connection, auto-backup ও delete-after-backup status, battery/autostart নির্দেশনা, "In Telegram" কাউন্ট।
 - All Files Access ও media permission বাটন (সিস্টেম স্ক্রিন খোলে)।

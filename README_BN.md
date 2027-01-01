@@ -1,4 +1,4 @@
-# CloudNest 2.1.0 — Android Native Source
+# CloudNest 2.2.0 — Android Native Source
 
 CloudNest is a Kotlin + XML Android backup workspace. Version 2.1.0 keeps the
 complete 1.3.2 local system (AES-GCM local vault, category approval, duplicate
@@ -21,13 +21,57 @@ bring-your-own-key AI agent (chat reply, voice-note STT/TTS, memory, tags).
 
 - Android Native: Kotlin + XML
 - Application ID: `com.arx.cloudnest`
-- Version: `2.1.0` (`versionCode = 210`)
+- Version: `2.2.0` (`versionCode = 220`)
 - `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`
 - JDK 17, Android Gradle Plugin 8.7.3, Gradle 8.9
 - Local-first storage; no Firebase dependency
 - New files: `TelegramBotClient.kt`, `AiClient.kt`, `CrmStore.kt`,
   `CloudBackupEngine.kt`, `SecureStore.kt`,
   `DeviceScanner.kt`, `AutoBackupWorker.kt`
+
+## What is new in 2.2.0 — TDLib personal account (Saved Messages)
+
+- **TdlibClient.kt**: JSON-interface wrapper around TDLib
+  (`org.drinkless.tdlib.Client`), with @extra-correlated synchronous calls,
+  `setTdlibParameters`, phone/code/password auth, `getMe`,
+  Saved Messages chat resolution (private chat with self), document/text send.
+- **TdlibSavedMessagesEngine.kt**: uploads a file to your own Saved
+  Messages with the same safety contract as the Bot engine (SHA-256 before
+  and after local copy, verify returned message id + document size, manifest
+  locally + a manifest text message in Saved Messages, optional verified-delete).
+- **TdlibAuthFlow**: authorization-state helper (waitPhone / waitCode /
+  waitPassword / ready). OTP and 2-step password are typed on-device only,
+  never stored or logged.
+- **UI**: "Login with Telegram (api_id/api_hash/phone)", "Enter Telegram
+  code / 2-step password", "Upload selected files to Saved Messages",
+  "TDLib status". api_hash is stored Keystore-encrypted (SecureStore).
+- **CI fix**: the Android SDK step no longer downloads a fresh
+  cmdline-tools 20.x (which can stall on the license prompt — the likely
+  cause of the failed run in the attached log, which was truncated before
+  the actual FAILURE line). It now uses the runner's preinstalled
+  sdkmanager, writes license hashes directly, and installs
+  android-35/build-tools 35.0.0. setup-java bumped to v5.
+
+### TDLib setup — the one native step you must do (honest note)
+
+TDLib is a native C++ library; it cannot be compiled from Kotlin. To
+enable real Saved Messages upload in the APK, add the official builds:
+
+1. Download/build **libtdjson.so** for `arm64-v8a` (and `armeabi-v7a`):
+   - Easiest: from the official TDLib Android example repo
+     (github.com/tdlib/td — `example/android` uses prebuilt `libtdjson.so`),
+     or build with the TDLib Android toolchain.
+2. Copy them to:
+   - `app/src/main/jniLibs/arm64-v8a/libtdjson.so`
+   - `app/src/main/jniLibs/armeabi-v7a/libtdjson.so`
+3. Add the generated Java classes `org.drinkless.tdlib.Client` (+ types)
+   from the same example (`org.drinkless.tdlib.Client` is all this app
+   reflects on; a full generated `TdApi.java` is optional).
+4. Rebuild. Until then the app shows "TDLib native library not in this
+   build yet" in TDLib Status and the Bot API path keeps working — no crash.
+
+Get your own api_id/api_hash at my.telegram.org/apps. Never share OTP,
+2-step password or api_hash in chat/support.
 
 ## What is new in 2.1.0 — automatic backup after permissions
 
@@ -94,9 +138,11 @@ both: permission → scan → upload automatically.
 
 ## Still NOT implemented — do not treat these as working
 
-- Personal Telegram account login / TDLib session (api_id/phone fields and
-  the flow are prepared; native TDLib library is the next build step).
-  This is what true "upload to my personal Saved Messages" needs.
+- Personal Telegram account login / TDLib session: auth flow + Saved
+  Messages engine are implemented in 2.2.0; the APK still needs the
+  official libtdjson.so + org.drinkless.tdlib.Client classes dropped in
+  (see 'TDLib setup' above) — without them the UI says so clearly and
+  Bot API remains the working path.
 - Telegram voice/video **calls** (the Bot API cannot place calls; voice
   *notes* via STT/TTS are supported instead).
 - Scheduled background *inbox* sync (backup itself is scheduled in 2.1.0;
@@ -141,3 +187,14 @@ push/PR to `main` and supports manual signed release APK/AAB with the usual
 signing secrets. This source package was syntax-checked with `kotlinc`
 for the pure-JVM clients; a full Android Gradle build must run in Android
 Studio / AndroidIDE / GitHub Actions (no Android SDK in the authoring env).
+
+
+## Inbox Automation (2.3.0)
+
+1. BotFather token + AI API key সেট করুন (AI agent settings)।
+2. "Automation settings" থেকে welcome / lead scoring / follow-ups / quiet hours ঠিক করুন।
+3. "Inbox automation ON/OFF" বাটনে ON করলে WorkManager প্রতি ~15 মিনিটে background-এ sync + AI reply + follow-up + queue চালায়।
+4. সঙ্গে সঙ্গে চালাতে "Run inbox automation now" চাপুন।
+5. "CRM lead pipeline" বাটনে stage/score/tags দেখুন; "Queue broadcast" দিয়ে সব private contact-এ বার্তা queue করুন।
+
+সীমা: Bot API pull-based (getUpdates) — push নয়, তাই periodic polling। Bot শুধু তাকেই বার্তা দিতে পারে যে bot-কে /start করেছে। Quiet hours-এ inbox জমা হয়, পাঠানো স্থগিত থাকে।
