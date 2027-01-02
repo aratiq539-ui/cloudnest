@@ -1,9 +1,18 @@
 <resources>
-    <color name="screen_bg">#071522</color>
-    <color name="panel">#102638</color>
-    <color name="accent">#35A9FF</color>
-    <color name="accent_dark">#008BF5</color>
-    <color name="text_primary">#F4F8FB</color>
-    <color name="text_secondary">#A8BAC8</color>
-    <color name="panel_stroke">#244256</color>
+    <color name="screen_bg">#050D18</color>
+    <color name="panel">#0D1E33</color>
+    <color name="panel_alt">#12283F</color>
+    <color name="accent">#4DB2FF</color>
+    <color name="accent_dark">#1E90FF</color>
+    <color name="accent2">#9D8BFF</color>
+    <color name="teal">#2CE0CF</color>
+    <color name="amber">#FFB84D</color>
+    <color name="rose">#FF7A94</color>
+    <color name="text_primary">#F2F7FC</color>
+    <color name="text_secondary">#9FB4C8</color>
+    <color name="panel_stroke">#1D3A56</color>
+    <color name="hero_start">#0A3D91</color>
+    <color name="hero_end">#1668D8</color>
+    <color name="chip_bg">#16324F</color>
+    <color name="gold">#FFC65C</color>
 </resources>

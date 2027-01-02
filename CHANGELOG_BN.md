@@ -1,5 +1,15 @@
 # CloudNest — পরিবর্তন তালিকা
 
+## 2.4.0
+- Premium UI/UX redesign (unique professional look):
+  - Gradient hero header: app icon, "CloudNest" title, tagline, gold ✦ PRO chip এবং live connection status card।
+  - Navigation এখন pill-shaped chips (⌂ Home / ▦ Files / ☁ Backup / ◷ History / ⚙ Settings)।
+  - প্রতিটি section-এ title + subtitle সহকারে পরিষ্কার hierarchy; বাটনগুলোতে icon glyph (🔐 ☁ ✦ ⚡ ♥ ইত্যাদি)।
+  - Primary বাটন gradient (accent → accent_dark), 16dp radius, 54dp height; secondary বাটন সাদা panel-এর ওপর outlined, 52dp height।
+  - নতুন color palette: light (#EEF3F9 bg, #0B84FF accent) ও dark (#050D18 bg, #4DB2FF accent) — দুটো theme-এই premium contrast।
+  - Search field এখন rounded panel-এর ভেতরে; main content panel 22dp radius, বেশি padding ও line spacing।
+- কোনো কার্যকারিতা পরিবর্তন হয়নি: সব ৬১টি view ID আগের মতোই অক্ষত, সব ফিচার (vault, Bot cloud, TDLib, AI/CRM automation) আগের মতো কাজ করবে।
+
 ## 2.3.1
 - Code review + optimization: AiAgentEngine ও InboxAutomationEngine rewrite।
   - Settings snapshot: প্রতি run-এ একবার মাত্র settings পড়া হয় (আগে প্রতি message-এ SharedPreferences lookup)।
